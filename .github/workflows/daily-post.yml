@@ -1,0 +1,51 @@
+name: Daily Facebook Post
+
+on:
+  schedule:
+    # 09:00 UTC = 10:00 AM WAT (Nigeria time)
+    - cron: "0 9 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Write Google service account key
+        env:
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+        run: printf '%s' "$GOOGLE_SERVICE_ACCOUNT_JSON" > service-account.json
+
+      - name: Post next wig to Facebook
+        env:
+          DRIVE_FOLDER_ID: ${{ secrets.DRIVE_FOLDER_ID }}
+          GOOGLE_KEY_FILE: service-account.json
+          GRAPH_VERSION: ${{ secrets.GRAPH_VERSION || 'v27.0' }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          SHOP_WHATSAPP: ${{ secrets.SHOP_WHATSAPP }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ secrets.GEMINI_MODEL || 'gemini-3.5-flash-lite' }}
+        run: python bot.py post
+
+      - name: Save posted.json so the same wig isn't reposted
+        run: |
+          if [ -f posted.json ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -f posted.json
+            git diff --cached --quiet || (git commit -m "Update posted.json" && git push)
+          fi

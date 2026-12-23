@@ -221,8 +221,37 @@ def wa_link(item):
         raise SystemExit("Set SHOP_WHATSAPP first")
     return f"https://wa.me/{number}?text=" + quote(f"Hello, I am interested in {item['name']}")
 
+POST_RULES = """Write a short, engaging, warm Facebook post caption for a wig shop in clear,
+natural English (NEVER Pidgin). Highlight the wig name, include its exact price formatted like
+₦30,000, use a few tasteful emojis, and end with 3-5 relevant hashtags (e.g. #Wigs #HumanHair).
+Do not invent discounts, delivery promises, stock counts, phone numbers, or links — the WhatsApp
+link will be added automatically below your caption. Return only the caption text."""
+
+def ai_post_caption(item):
+    if not ENV("GEMINI_API_KEY"):
+        return None
+    r = requests.post(
+        "https://generativelanguage.googleapis.com/v1beta/models/"
+        f"{ENV('GEMINI_MODEL', 'gemini-3.5-flash-lite')}:generateContent",
+        headers={"x-goog-api-key": ENV("GEMINI_API_KEY")}, timeout=30,
+        json={"systemInstruction": {"parts": [{"text": POST_RULES}]},
+              "contents": [{"role": "user", "parts": [{"text": f"Wig: {item['name']}\nPrice: ₦{item['price']:,}"}]}]})
+    r.raise_for_status()
+    text = r.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
+    if not prices_ok(text, [item]):
+        raise ValueError("AI post caption included a wrong price")
+    return text
+
 def post_text(item):
-    return f"{item['name']}\n\u20a6{item['price']:,}\n\nMessage us on WhatsApp:\n{wa_link(item)}"
+    link = wa_link(item)
+    try:
+        caption = ai_post_caption(item)
+    except Exception as e:
+        app.logger.error("AI post caption failed: %s", e)
+        caption = None
+    if not caption:
+        caption = f"{item['name']}\n\u20a6{item['price']:,}"
+    return f"{caption}\n\n📲 Message us on WhatsApp to order:\n{link}"
 
 def post_next(preview=False):
     """Post one wig that has not been posted yet."""
