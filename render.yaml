@@ -1,0 +1,30 @@
+services:
+  - type: web
+    name: wig-bot
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn -w 1 --bind 0.0.0.0:$PORT bot:app
+    envVars:
+      - key: GOOGLE_KEY_FILE
+        value: /etc/secrets/service-account.json
+      - key: DRIVE_FOLDER_ID
+        sync: false
+      - key: PHONE_NUMBER_ID
+        sync: false
+      - key: WHATSAPP_TOKEN
+        sync: false
+      - key: APP_SECRET
+        sync: false
+      - key: VERIFY_TOKEN
+        sync: false
+      - key: GRAPH_VERSION
+        value: v27.0
+      - key: FB_PAGE_ID
+        sync: false
+      - key: FB_PAGE_TOKEN
+        sync: false
+      - key: SHOP_WHATSAPP
+        sync: false
+      - key: CONTACT_EMAIL
+        sync: false

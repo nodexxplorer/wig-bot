@@ -2,3 +2,8 @@
 service-account.json
 posted.json
 post.log
+.venv/
+__pycache__/
+*.pyc
+.venv/
+__pycache__
