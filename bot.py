@@ -64,7 +64,8 @@ def graph(path, **kw):
     r = requests.post(
         f"https://graph.facebook.com/{ENV('GRAPH_VERSION')}/{ENV('PHONE_NUMBER_ID')}/{path}",
         headers={"Authorization": f"Bearer {ENV('WHATSAPP_TOKEN')}"}, timeout=60, **kw)
-    r.raise_for_status()
+    if not r.ok:
+        raise RuntimeError(f"WhatsApp API {r.status_code}: {r.text}")
     return r.json()
 
 def send_text(to, body):
@@ -192,6 +193,20 @@ def webhook():
                 except Exception as e:
                     app.logger.error("reply failed: %s", e)
     return "ok", 200
+
+@app.get("/privacy")
+def privacy():
+    contact = ENV("CONTACT_EMAIL", "the shop owner via WhatsApp")
+    return f"""<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Privacy Policy</title></head>
+<body style="font-family:sans-serif;max-width:720px;margin:2rem auto;padding:0 1rem;line-height:1.5">
+<h1>Privacy Policy</h1>
+<p>When you message our WhatsApp business number, we receive your phone number and message text solely to reply with wig availability, prices, and photos, or to connect you with the shop owner.</p>
+<p>We do not sell or share your personal information with third parties. Messages are processed through Meta's WhatsApp Business Platform and are not stored in a database by this bot.</p>
+<p>To request deletion of your data or ask questions about this policy, please contact {contact}.</p>
+</body>
+</html>""", 200
 
 # ---------- Facebook Page posts ----------
 POSTED = Path(__file__).with_name("posted.json")
