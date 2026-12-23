@@ -10,6 +10,7 @@ app = Flask(__name__)
 seen, paused, greeted, cache = set(), {}, {}, {"at": 0, "items": []}
 history = {}
 DAY = 86400
+PAUSE = 7 * 3600  # 7 hours
 
 # ---------- Google Drive catalogue ----------
 def drive():
@@ -95,29 +96,32 @@ def reply(to, text):
         return  # she is handling this chat herself
     w, items = words(text), catalogue()
     found = match(text, items)
-    if w & {"order", "buy", "pay", "payment", "delivery"}:
-        send_text(to, "Thank you! The owner will reply here shortly to confirm your order.")
-        paused[to] = now + DAY / 2
+    if w & {"order", "pay", "payment", "delivery"}:
+        send_text(to, "Thank you so much! 😊 The owner will reply here shortly to confirm your order.")
+        paused[to] = now + PAUSE
     elif ai_reply(to, text, items):
         return
     elif found:
         for item in found:
             send_wig(to, item)
-    elif w & {"price", "prices", "catalogue", "catalog", "wigs", "wig", "available", "list"} \
+    elif w & {"price", "prices", "catalogue", "catalog", "wigs", "wig", "available", "list", "buy"} \
             or now - greeted.get(to, 0) > DAY:
         greeted[to] = now
         if items:
-            lines = "\n".join(f"• {i['name']}: ₦{i['price']:,}" for i in items[:25])
-            send_text(to, f"Hello! Here is what we have:\n\n{lines}\n\nSend a wig's name to see its picture.")
+            lines = "\n".join(f"• {i['name']} — ₦{i['price']:,}" for i in items[:25])
+            send_text(to, f"Hi! 😊 Welcome! Here are the wigs we currently have available:\n\n{lines}\n\nWhich one would you like to pick or see a picture of?")
         else:
-            send_text(to, "Hello! The owner will reply to you shortly.")
+            send_text(to, "Hi! 😊 The owner will reply to you shortly to help you out.")
     else:
-        send_text(to, "The owner will reply to you shortly.")
-        paused[to] = now + DAY / 2
+        send_text(to, "Thanks for reaching out! 😊 The owner will reply to you shortly.")
+        paused[to] = now + PAUSE
 
 # ---------- AI replies (Gemini) ----------
-RULES = """You answer WhatsApp messages for a wig shop. Be warm and brief, and reply in the
-customer's style (English or Pidgin). Use only the catalogue below for names and prices.
+RULES = """You answer WhatsApp messages for a wig shop.
+Always reply in clear, warm, friendly, natural English — NEVER use Pidgin.
+Keep your tone welcoming, helpful, and conversational (never stiff or robotic).
+Use only the catalogue below for wig names and prices, and format prices nicely like ₦30,000.
+When a customer says they want to buy a wig, browse, or ask what you have without picking a specific wig, list the available wigs with their prices and warmly ask which one they would like to pick or see a picture of.
 Never offer discounts or promise delivery, payment details, stock or anything not listed.
 If you cannot answer from the catalogue, or they are unhappy or want a person, set handoff true.
 Return JSON: {"reply": string, "photos": [exact wig names to send a picture of], "handoff": boolean}"""
@@ -158,7 +162,7 @@ def ai_reply(to, text, items):
         return False
     if out.get("handoff"):
         send_text(to, "The owner will reply to you shortly.")
-        paused[to] = time.time() + DAY / 2
+        paused[to] = time.time() + PAUSE
         return True
     if out.get("reply"):
         send_text(to, out["reply"])
@@ -183,7 +187,7 @@ def webhook():
         for change in entry.get("changes", []):
             v = change.get("value", {})
             for echo in v.get("message_echoes", []):  # she replied from her phone
-                paused[echo["to"]] = time.time() + DAY / 2
+                paused[echo["to"]] = time.time() + PAUSE
             for m in v.get("messages", []):
                 if m["id"] in seen or time.time() - int(m["timestamp"]) > 600:
                     continue
